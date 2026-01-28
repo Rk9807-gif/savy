@@ -5,88 +5,62 @@ import { askGemini } from "./actions";
 import { createClient } from "../client";
 import ReactMarkdown from 'react-markdown';
 
-export  function Home() {
-  const [input, setInput] = useState("");
-  const [response, setResponse] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [history, setHistory] = useState([]);
-
-  const handleSubmit = async () => {
-    setLoading(true);
-
-    // send new question + old chat to server
-    const answer = await askGemini(input, history);
-
-    setResponse(answer);
-
-    // save conversation in browser memory
-    setHistory(prev =>
-      prev.concat({ question: input, answer: answer })
-    );
-
-    setLoading(false);
-  };
-
-  return (
-    <div style={{ padding: "50px" }}>
-      <input
-        value={input}
-        onChange={(e) => setInput(e.target.value)}
-        placeholder="Ask AI..."
-      />
-
-      <button onClick={handleSubmit} disabled={loading}>
-        {loading ? "Thinking..." : "Send"}
-      </button>
-
-      <p>{response}</p>
-
-      <ul>
-        {history.map((item, i) => (
-          <li key={i}>
-            <b>You:</b> {item.question}<br />
-            <b>AI:</b> {item.answer}
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
-
-
-
 export default function Chat(){
 
     const [input, setInput] = useState("");
-    const [response, setResponse] = useState("");
     const [loading, setLoading] = useState(false);
     const [history, setHistory] = useState([]);
 
-    useEffect(()=>{
-      async function syncHistory(params) {
-        const client = createClient();
-        
-        const user = await client.auth.getUser();
-        if (!user){
-          return;
-        }
+    async function syncHistory(latestItem) {
+      const client = createClient();
+      
+      const { data: { user } } = await client.auth.getUser();
+      if (!user){
+        return;
       }
-    },[history])
+    
+      const {error} = await client.from("chat_messages").insert({
+        user_id : user.id,
+        text: latestItem
+      });
+
+      if (error) console.error('Error syncing history:', error);
+
+    }
+
+    useEffect(()=>{
+      async function initialize() {
+        const client = createClient();
+
+        const { data: { user } } = await client.auth.getUser();
+
+        if(!user) return;
+
+        const { data } = await client
+          .from("chat_messages") 
+          .select('*') 
+          .eq('user_id', user.id)
+          .order("created_at", { ascending: true });
+
+        data && setHistory(data.map(item => item.text));
+      }
+
+      initialize();
+    },[])
 
     const handleSubmit = async () => {
       setLoading(true);
-
+      const currentInput = input;
+      setInput("");
       // send new question + old chat to server
-      const answer = await askGemini(input, history);
-      console.log(answer);
-      setResponse(answer);
+      const answer = await askGemini(currentInput, history);
 
+      const newItem = { question: input, answer: answer } ;
       // save conversation in browser memory
       setHistory(prev =>
-        prev.concat({ question: input, answer: answer })
+        [...prev, newItem]
       );
-
+      await syncHistory(newItem);
       setLoading(false);
     };
 

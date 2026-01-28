@@ -1,6 +1,7 @@
-import { supabase } from "../server";
+import { createClient } from "../server";
 
 export default async function Page() {
+    const supabase = await createClient();
     const {data:quotes} = await supabase
         .from("Quotes")
         .select('*')

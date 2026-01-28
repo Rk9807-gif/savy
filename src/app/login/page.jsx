@@ -1,62 +1,70 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { createClient } from '../client'
-import { Edu_AU_VIC_WA_NT_Dots } from 'next/font/google'
+import { useRouter } from 'next/navigation' 
 
 export default function Login() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
+  const router = useRouter();
+  const supabase = createClient();
 
-  //Step 1 - create the supabase client
-  const supabase = createClient()
+  useEffect(() => {
+    async function checkUser() {
+      const { data: { user } } = await supabase.auth.getUser()
+      if (user) {
+        // User is already logged in, send them to chat
+        router.push('/chat')
+      }
+    }
+    checkUser()
+  }, [])
 
   async function handleSignIn() {
-  try {
-    setError('')
+    try {
+      setError('')
 
-    const { data, error: signInError } = await supabase.auth.signInWithPassword({
-      email,
-      password,
-    })
+      const { data, error: signInError } = await supabase.auth.signInWithPassword({
+        email,
+        password,
+      })
 
-    if (signInError) {
-      setError(`❌ ${signInError.message}`)
-      return
+      if (signInError) {
+        setError(`❌ ${signInError.message}`)
+        return
+      }
+
+      setError('✅ Sign in successful! Redirecting...')
+      router.push('/chat') // Smoother Next.js redirect
+
+    } catch (err) {
+      setError(`❌ ${err.message}`)
     }
-
-    setError('✅ Sign in successful! Redirecting...')
-    window.location.href = '/chat'
-
-  } catch (err) {
-    setError(`❌ ${err.message}`)
   }
-}
 
 
-async function handleSignUp() {
-  try {
-    setError('')
+  async function handleSignUp() {
+    try {
+      setError('')
 
-    const { data, error: signUpError } = await supabase.auth.signUp({
-      email,
-      password,
-    })
+      const { data, error: signUpError } = await supabase.auth.signUp({
+        email,
+        password,
+      })
 
-    if (signUpError) {
-      setError(`❌ ${signUpError.message}`)
-      return
+      if (signUpError) {
+        setError(`❌ ${signUpError.message}`)
+        return
+      }
+
+      setError('✅ Sign up successful! Check your email.')
+      
+    } catch (err) {
+      setError(`❌ ${err.message}`)
     }
-
-    setError('✅ Sign up successful! Redirecting...')
-    window.location.href = '/login'
-
-  } catch (err) {
-    setError(`❌ ${err.message}`)
   }
-}
-
 
   return (
     <>
